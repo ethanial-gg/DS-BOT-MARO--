@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const {
@@ -10,7 +9,10 @@ const {
     SlashCommandBuilder,
     PermissionFlagsBits,
     ChannelType,
-    EmbedBuilder
+    EmbedBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle
 } = require('discord.js');
 
 const fs = require('fs');
@@ -105,7 +107,7 @@ const MARO_2 = [
 
     '1234567891011121314151617181920212223242526272829303132333435363738394041424344454647484950515253545556575859 ok hi',
 
-    'ifkokkokofokokokkofkokokofkokoofokkoguwedcfcdghihgb9iouh0ijkidfguiguguugudhijjojojfhugg7yfgdfvihifhihifhihfihfihfhhgiejokpl[pewrgfhgjewrikhewiughiwhjgiewhigwhyeihgfihwhiidfihhisdihfihihfhidsihfhifisihhidfhshdifihhidhifihdsifhihidsihfhihihiwiihfehiewihfihhiwehifhiehihifiewhhfiewifhwehhfehwhfihiewhfhiewhfhiewfhewhhifddhiiiiiiiii',
+    'ifkokkokofokokokkofkokokofkokoofokkoguwedcfcdghihgb9iouh0ijkidfguiguguugudhijjojojfhugg7yfgdfvihifhihifhihfihfihfhhgiejokpl[pewrgfhgjewrikhewiughiwhjgiewhigwhyeihgfihwhiidfihhisdihfihihfhidsihfhifisihhidfhshdifihhidhifhihdsifhihidsihfhihihiwiihfehiewihfihhiwehifhiehihifiewhhfiewifhwehhfehwhfihiewhfhiewhfhiewfhewhhifddhiiiiiiiii',
 
     'uwu'
 ];
@@ -122,8 +124,6 @@ const MARO_3 = [
 
     'hi',
 
-    // Discord has a 2000 character message limit.
-    // This creates a giant scream without exceeding it.
     'A'.repeat(1500),
 
     'sucks to sucks kid',
@@ -137,7 +137,6 @@ const MARO_3 = [
 
 function getRandomResponse(responses) {
     const index = Math.floor(Math.random() * responses.length);
-
     return responses[index];
 }
 
@@ -170,6 +169,275 @@ const SPAGHETTI_IMAGE =
     'https://commons.wikimedia.org/wiki/Special:FilePath/Plate_of_Spaghetti.jpg';
 
 // --------------------------------
+// WESTERN SPAGHETTI BROS BOSS FIGHT
+// --------------------------------
+
+const BOSS_MAX_HP = 1000;
+const TEAM_MAX_HP = 500;
+const BOSS_FIGHT_TIME = 15 * 60 * 1000;
+
+function randomNumber(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function buildBossEmbed(state) {
+    const embed = new EmbedBuilder()
+        .setColor(state.finished ? 0x777777 : 0xD94848)
+        .setTitle('🤠 WESTERN SPAGHETTI BROS')
+        .setDescription(
+            state.finished
+                ? state.endMessage
+                : `**MARO:** ${state.maroMessage}\n\n` +
+                  `**Boss HP:** ${Math.max(0, state.bossHp)} / ${BOSS_MAX_HP}\n` +
+                  `**Team HP:** ${Math.max(0, state.teamHp)} / ${TEAM_MAX_HP}\n\n` +
+                  `**Last action:** ${state.lastAction}`
+        )
+        .setFooter({
+            text: state.finished
+                ? 'Maro Security System v0.0000002'
+                : 'Take turns attacking. Anyone in this server can play.'
+        });
+
+    if (!state.finished) {
+        embed.addFields({
+            name: '⚔️ Available attacks',
+            value:
+                '👊 **Punch** — reliable damage\n' +
+                '🥔 **Throw Potato** — random damage\n' +
+                '🍝 **Deploy Spaghetti** — heavy damage\n' +
+                '🧠 **Ask Maro a Math Question** — gamble for a critical hit'
+        });
+    }
+
+    return embed;
+}
+
+function buildBossButtons(disabled = false) {
+    return [
+        new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId('wsb_punch')
+                .setLabel('Punch')
+                .setEmoji('👊')
+                .setStyle(ButtonStyle.Primary)
+                .setDisabled(disabled),
+
+            new ButtonBuilder()
+                .setCustomId('wsb_potato')
+                .setLabel('Throw Potato')
+                .setEmoji('🥔')
+                .setStyle(ButtonStyle.Secondary)
+                .setDisabled(disabled),
+
+            new ButtonBuilder()
+                .setCustomId('wsb_spaghetti')
+                .setLabel('Deploy Spaghetti')
+                .setEmoji('🍝')
+                .setStyle(ButtonStyle.Success)
+                .setDisabled(disabled),
+
+            new ButtonBuilder()
+                .setCustomId('wsb_math')
+                .setLabel('Ask Maro a Math Question')
+                .setEmoji('🧠')
+                .setStyle(ButtonStyle.Danger)
+                .setDisabled(disabled)
+        )
+    ];
+}
+
+function createBossFightState() {
+    return {
+        bossHp: BOSS_MAX_HP,
+        teamHp: TEAM_MAX_HP,
+        finished: false,
+        endMessage: '',
+        lastAction: 'The fight has started. Somebody do something.',
+        maroMessage: 'HOWDY PARTNER. I AM 7% HORSE AND 93% SPAGHETTI.'
+    };
+}
+
+async function startBossFight(interaction) {
+    const state = createBossFightState();
+
+    const introEmbed = new EmbedBuilder()
+        .setColor(0xD94848)
+        .setTitle('🤠 WESTERN SPAGHETTI BROS')
+        .setDescription(
+            'Maro is shaking uncontrollably...\n\n' +
+            '> I AM THE SPAGHETTI\n' +
+            '> 1+1 = 7\n' +
+            '> ERROR: POTATO NOT FOUND\n' +
+            '> WHO TOOK MY HORSE\n\n' +
+            '**A BOSS FIGHT HAS STARTED.**\n\n' +
+            `Maro HP: **${BOSS_MAX_HP}**\n` +
+            `Team HP: **${TEAM_MAX_HP}**`
+        )
+        .setFooter({
+            text: 'Maro Security System v0.0000002'
+        });
+
+    await interaction.reply({
+        embeds: [introEmbed],
+        components: buildBossButtons(),
+        fetchReply: true
+    });
+
+    const fightMessage = await interaction.fetchReply();
+
+    const collector = fightMessage.createMessageComponentCollector({
+        time: BOSS_FIGHT_TIME
+    });
+
+    collector.on('collect', async buttonInteraction => {
+        if (state.finished) {
+            return buttonInteraction.reply({
+                content: 'this boss fight is already over. maro is decomposing.',
+                ephemeral: true
+            });
+        }
+
+        let playerDamage = 0;
+        let playerMessage = '';
+
+        switch (buttonInteraction.customId) {
+            case 'wsb_punch':
+                playerDamage = randomNumber(70, 110);
+                playerMessage = `${buttonInteraction.user.username} punched Maro for **${playerDamage} damage**.`;
+                break;
+
+            case 'wsb_potato':
+                playerDamage = randomNumber(40, 180);
+                playerMessage = `${buttonInteraction.user.username} threw a potato at Maro for **${playerDamage} damage**.`;
+                break;
+
+            case 'wsb_spaghetti':
+                playerDamage = randomNumber(110, 170);
+                playerMessage = `${buttonInteraction.user.username} deployed spaghetti for **${playerDamage} damage**.`;
+                break;
+
+            case 'wsb_math':
+                if (Math.random() < 0.35) {
+                    playerDamage = 350;
+                    playerMessage =
+                        `${buttonInteraction.user.username} asked Maro a math question.\n` +
+                        '> 9 x 9 = 81\n' +
+                        '> WAIT\n' +
+                        '> WHY IS IT 81\n' +
+                        '> ERROR 404: BRAIN NOT FOUND\n\n' +
+                        '**💥 CRITICAL HIT: 350 DAMAGE!**';
+
+                    state.maroMessage =
+                        'MY BRAIN IS BUFFERING. I CAN SEE THE COLOR TRIANGLE.';
+                } else {
+                    playerDamage = 10;
+                    playerMessage =
+                        `${buttonInteraction.user.username} asked Maro a math question.\n` +
+                        '> MARO: 9 x 9 = POTATO\n' +
+                        '> MARO: I HAVE NEVER BEEN MORE CORRECT\n\n' +
+                        '**The gamble failed! Only 10 damage.**';
+
+                    state.maroMessage =
+                        'I AM A CERTIFIED MATHEMATICIAN FROM THE COCONUT UNIVERSITY.';
+                }
+                break;
+
+            default:
+                return buttonInteraction.reply({
+                    content: 'that attack does not exist.',
+                    ephemeral: true
+                });
+        }
+
+        state.bossHp = Math.max(0, state.bossHp - playerDamage);
+
+        if (state.bossHp <= 0) {
+            state.finished = true;
+            state.endMessage =
+                `🏆 **THE TEAM DEFEATED MARO!**\n\n` +
+                `${playerMessage}\n\n` +
+                'Maro has been reduced to 3 noodles and a suspicious amount of sauce.\n' +
+                '**VICTORY!**';
+
+            await buttonInteraction.update({
+                embeds: [buildBossEmbed(state)],
+                components: buildBossButtons(true)
+            });
+
+            collector.stop('finished');
+            return;
+        }
+
+        // Maro counterattacks after every player turn.
+        const counterDamage = randomNumber(25, 65);
+        state.teamHp = Math.max(0, state.teamHp - counterDamage);
+
+        const maroAttacks = [
+            'Maro threw a calculator made of cheese.',
+            'Maro summoned the angry coconut.',
+            'Maro attempted to divide by spaghetti.',
+            'Maro fired a suspiciously wet noodle.',
+            'Maro yelled "COWABUNGA" and charged.'
+        ];
+
+        const maroCounterMessage =
+            `${getRandomResponse(maroAttacks)} **${counterDamage} team damage!**`;
+
+        state.lastAction = `${playerMessage}\n\n${maroCounterMessage}`;
+
+        if (state.teamHp <= 0) {
+            state.finished = true;
+            state.endMessage =
+                `💀 **THE TEAM LOST!**\n\n` +
+                `${playerMessage}\n\n` +
+                `${maroCounterMessage}\n\n` +
+                'MARO WINS. HE HAS NO IDEA HOW.';
+
+            await buttonInteraction.update({
+                embeds: [buildBossEmbed(state)],
+                components: buildBossButtons(true)
+            });
+
+            collector.stop('finished');
+            return;
+        }
+
+        state.maroMessage = getRandomResponse([
+            'I AM THE SPAGHETTI KING.',
+            'WHY IS THE FLOOR MADE OF FLOOR.',
+            'MY HORSE IS A POTATO.',
+            'I HAVE 7000 IQ. SOURCE: TRUST ME.',
+            'STOP ATTACKING ME I AM JUST A LITTLE GUY.',
+            'THE WEST HAS FALLEN. THE NOODLES HAVE RISEN.',
+            'I CAN HEAR THE COLOR PURPLE.'
+        ]);
+
+        await buttonInteraction.update({
+            embeds: [buildBossEmbed(state)],
+            components: buildBossButtons()
+        });
+    });
+
+    collector.on('end', async (collected, reason) => {
+        if (state.finished || reason !== 'time') return;
+
+        state.finished = true;
+        state.endMessage =
+            '⏰ **THE BOSS FIGHT TIMED OUT.**\n\n' +
+            'Maro got bored, ate the arena, and went home.';
+
+        try {
+            await fightMessage.edit({
+                embeds: [buildBossEmbed(state)],
+                components: buildBossButtons(true)
+            });
+        } catch (error) {
+            console.error('Could not update the timed-out boss fight:', error);
+        }
+    });
+}
+
+// --------------------------------
 // SLASH COMMANDS
 // --------------------------------
 
@@ -193,7 +461,11 @@ const commands = [
 
     new SlashCommandBuilder()
         .setName('spaghetti')
-        .setDescription('spageti.')
+        .setDescription('spageti.'),
+
+    new SlashCommandBuilder()
+        .setName('westernspaghettibros')
+        .setDescription('Start the Western Spaghetti Bros boss fight.')
 ];
 
 // --------------------------------
@@ -225,7 +497,6 @@ async function registerCommands() {
 
 client.once(Events.ClientReady, async () => {
     console.log(`Maro is online as ${client.user.tag}!`);
-
     await registerCommands();
 });
 
@@ -257,21 +528,18 @@ client.on(Events.GuildCreate, async guild => {
 // --------------------------------
 
 const cooldowns = new Map();
-
 const COOLDOWN_MS = 5000;
 
 client.on(Events.MessageCreate, async message => {
     if (message.author.bot) return;
     if (!message.guild) return;
 
-    // Detect messages starting with "hey maro".
     const match = message.content.match(
         /^\s*hey maro\b[\s,:;.!?—-]*(.*)$/i
     );
 
     if (!match) return;
 
-    // Individual user cooldown.
     const cooldownKey =
         `${message.guildId}-${message.author.id}`;
 
@@ -282,7 +550,6 @@ client.on(Events.MessageCreate, async message => {
 
     cooldowns.set(cooldownKey, now);
 
-    // Increase this server's call count.
     const guildId = message.guildId;
 
     maroData.guildCalls[guildId] =
@@ -292,7 +559,6 @@ client.on(Events.MessageCreate, async message => {
 
     saveMaroData();
 
-    // Pick a response from the current stage.
     const maro = getMaroResponse(calls);
 
     console.log(
@@ -326,6 +592,34 @@ client.on(Events.InteractionCreate, async interaction => {
         return interaction.reply({
             embeds: [spaghettiEmbed]
         });
+    }
+
+    // WESTERN SPAGHETTI BROS COMMAND
+    if (interaction.commandName === 'westernspaghettibros') {
+        if (!interaction.guild) {
+            return interaction.reply({
+                content: 'the western spaghetti bros only fight in servers.',
+                ephemeral: true
+            });
+        }
+
+        try {
+            return await startBossFight(interaction);
+        } catch (error) {
+            console.error('Boss fight could not start:', error);
+
+            if (interaction.replied || interaction.deferred) {
+                return interaction.followUp({
+                    content: 'maro tripped over the boss arena. try again.',
+                    ephemeral: true
+                }).catch(() => {});
+            }
+
+            return interaction.reply({
+                content: 'maro tripped over the boss arena. try again.',
+                ephemeral: true
+            }).catch(() => {});
+        }
     }
 
     // SETWELCOME COMMAND
@@ -370,9 +664,9 @@ client.on(Events.InteractionCreate, async interaction => {
 
         await interaction.deferReply({ ephemeral: true });
 
-await interaction.editReply({
-    content: `maro neow hus aces tu ${channel} kid (backwards)`
-});
+        await interaction.editReply({
+            content: `maro neow hus aces tu ${channel} kid (backwards)`
+        });
 
         await channel.send(
             'hi ownar of sarvor\n' +
